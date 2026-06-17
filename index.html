@@ -1,0 +1,248 @@
+=<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic Rewards - Master Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .active-nav { background: #1e293b; border-left: 4px solid #3b82f6; }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body class="bg-gray-100 flex h-screen">
+
+    <script>
+        // YAHAN APNA GOOGLE-SERVICES.JSON SE DATA DALO
+        const firebaseConfig = {
+            apiKey: "AIzaSyAPw6WP_aaM1_xNWKw9aBH_mmcbKn7NqPs", // google-services.json -> api_key -> current_key
+            authDomain: "apna-kaam--get-rewards.firebaseapp.com",
+            projectId: "apna-kaam--get-rewards", // project_info -> project_id
+            storageBucket: "apna-kaam--get-rewards.firebasestorage.app",
+            appId: "1:909882843229:android:25b042430143bd16802db4" // client_info -> mobilesdk_app_id
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+    </script>
+
+    <!-- Sidebar -->
+    <div class="w-64 bg-gray-900 text-white flex flex-col">
+        <div class="p-6 text-xl font-bold border-b border-gray-800 text-blue-400">APNA KAAM ADMIN</div>
+        <nav class="flex-1 mt-4">
+            <button onclick="showSection('articles')" id="btn-articles" class="w-full p-4 text-left hover:bg-gray-800 flex items-center"><i class="fas fa-file-alt mr-3"></i> Articles</button>
+            <button onclick="showSection('videos')" id="btn-videos" class="w-full p-4 text-left hover:bg-gray-800 flex items-center"><i class="fas fa-video mr-3"></i> Videos</button>
+            <button onclick="showSection('withdrawals')" id="btn-withdrawals" class="w-full p-4 text-left hover:bg-gray-800 flex items-center"><i class="fas fa-wallet mr-3"></i> Withdrawals</button>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 overflow-y-auto p-10">
+        
+        <!-- Articles Section -->
+        <section id="articles-sec" class="sec">
+            <div class="flex justify-between items-center mb-8">
+                <h1 class="text-3xl font-extrabold text-gray-800">Manage Articles</h1>
+                <button onclick="openModal('articles')" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-bold shadow-lg">+ New Article</button>
+            </div>
+            <div id="articles-list" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </section>
+
+        <!-- Videos Section -->
+        <section id="videos-sec" class="sec hidden">
+            <div class="flex justify-between items-center mb-8">
+                <h1 class="text-3xl font-extrabold text-gray-800">Manage Videos</h1>
+                <button onclick="openModal('videos')" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-bold shadow-lg">+ New Video</button>
+            </div>
+            <div id="videos-list" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </section>
+
+        <!-- Withdrawals Section -->
+        <section id="withdrawals-sec" class="sec hidden">
+            <h1 class="text-3xl font-extrabold text-gray-800 mb-8">Pending Payments</h1>
+            <div class="bg-white rounded-xl shadow overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-50 border-b">
+                        <tr><th class="p-4">User</th><th class="p-4">Method</th><th class="p-4">Amount</th><th class="p-4">Details</th><th class="p-4">Action</th></tr>
+                    </thead>
+                    <tbody id="withdraw-table"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL -->
+    <div id="contentModal" class="modal">
+        <div class="bg-white p-8 rounded-2xl w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h2 id="modal-head" class="text-2xl font-bold mb-6 text-gray-800 border-b pb-2">Add Content</h2>
+            
+            <input type="hidden" id="current-type"> <!-- Yeh empty nahi hona chahiye -->
+
+            <div class="space-y-4">
+                <div><label class="text-xs font-bold text-gray-500 uppercase">Content Title</label>
+                <input type="text" id="inp-title" class="w-full p-3 bg-gray-50 border rounded-lg focus:ring-2 focus:ring-blue-400 outline-none"></div>
+                
+                <div><label class="text-xs font-bold text-gray-500 uppercase">Main URL (Link)</label>
+                <input type="text" id="inp-url" class="w-full p-3 bg-gray-50 border rounded-lg"></div>
+                
+                <div><label class="text-xs font-bold text-gray-500 uppercase">Image/Thumbnail URL</label>
+                <input type="text" id="inp-thumb" class="w-full p-3 bg-gray-50 border rounded-lg"></div>
+                
+                <div class="flex gap-4">
+                    <div class="w-1/2"><label class="text-xs font-bold text-gray-500 uppercase">Reward Coins</label>
+                    <input type="number" id="inp-coins" value="50" class="w-full p-3 bg-gray-50 border rounded-lg"></div>
+                    <div class="w-1/2"><label class="text-xs font-bold text-gray-500 uppercase">Timer (Seconds)</label>
+                    <input type="number" id="inp-time" value="60" class="w-full p-3 bg-gray-50 border rounded-lg"></div>
+                </div>
+
+                <!-- Quiz Part -->
+                <div class="mt-6 border-t pt-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-gray-700">Quiz Questions</h3>
+                        <button onclick="addQuestion()" class="text-blue-600 text-sm font-bold">+ Add New Question</button>
+                    </div>
+                    <div id="questions-box" class="space-y-4"></div>
+                </div>
+
+                <div class="flex justify-end gap-4 pt-6">
+                    <button onclick="closeModal()" class="px-6 py-2 text-gray-400 font-bold">CANCEL</button>
+                    <button onclick="saveToFirebase()" class="bg-green-600 text-white px-10 py-2 rounded-lg font-bold shadow-green-200 shadow-lg">SAVE CONTENT</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentType = "";
+
+        function showSection(id) {
+            document.querySelectorAll('.sec').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id + '-sec').classList.remove('hidden');
+            
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active-nav'));
+            document.getElementById('btn-' + id).classList.add('active-nav');
+            
+            if(id === 'articles' || id === 'videos') loadItems(id);
+            if(id === 'withdrawals') loadWithdrawals();
+        }
+
+        function openModal(type) {
+            currentType = type; // Set global type
+            document.getElementById('current-type').value = type;
+            document.getElementById('modal-head').innerText = "Add " + (type === 'articles' ? "Article" : "Video");
+            document.getElementById('contentModal').style.display = 'flex';
+            document.getElementById('questions-box').innerHTML = "";
+            // Reset fields
+            document.getElementById('inp-title').value = "";
+            document.getElementById('inp-url').value = "";
+            document.getElementById('inp-thumb').value = "";
+        }
+
+        function closeModal() { document.getElementById('contentModal').style.display = 'none'; }
+
+        function addQuestion() {
+            const div = document.createElement('div');
+            div.className = "bg-gray-100 p-4 rounded-lg relative border-l-4 border-blue-500 q-item";
+            div.innerHTML = `
+                <input type="text" placeholder="Question Text" class="w-full p-2 mb-2 border rounded q-txt">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" placeholder="Option 1" class="p-2 text-sm border rounded opt-1">
+                    <input type="text" placeholder="Option 2" class="p-2 text-sm border rounded opt-2">
+                    <input type="text" placeholder="Option 3" class="p-2 text-sm border rounded opt-3">
+                    <input type="text" placeholder="Option 4" class="p-2 text-sm border rounded opt-4">
+                </div>
+                <select class="w-full mt-2 p-2 text-sm border rounded q-ans">
+                    <option value="0">Option 1 is Correct</option>
+                    <option value="1">Option 2 is Correct</option>
+                    <option value="2">Option 3 is Correct</option>
+                    <option value="3">Option 4 is Correct</option>
+                </select>
+                <button onclick="this.parentElement.remove()" class="absolute top-1 right-2 text-red-400 text-xs italic">Remove</button>
+            `;
+            document.getElementById('questions-box').appendChild(div);
+        }
+
+        async function saveToFirebase() {
+            const type = document.getElementById('current-type').value; // Get from hidden input
+            if(!type) { alert("Error: Type missing!"); return; }
+
+            const title = document.getElementById('inp-title').value;
+            const url = document.getElementById('inp-url').value;
+            const thumb = document.getElementById('inp-thumb').value;
+            const coins = parseInt(document.getElementById('inp-coins').value);
+            const time = parseInt(document.getElementById('inp-time').value);
+
+            if(!title || !url) { alert("Title aur URL zaroori hai!"); return; }
+
+            // Collect Quiz
+            const quiz = [];
+            document.querySelectorAll('.q-item').forEach(el => {
+                quiz.push({
+                    question: el.querySelector('.q-txt').value,
+                    options: [
+                        el.querySelector('.opt-1').value,
+                        el.querySelector('.opt-2').value,
+                        el.querySelector('.opt-3').value,
+                        el.querySelector('.opt-4').value
+                    ],
+                    answerIndex: parseInt(el.querySelector('.q-ans').value)
+                });
+            });
+
+            const data = {
+                title: title,
+                url: url,
+                coins: coins,
+                time: time,
+                questions: quiz
+            };
+
+            // Model Match Check
+            if(type === 'articles') data.image = thumb;
+            else data.thumbnail = thumb;
+
+            try {
+                await db.collection(type).add(data);
+                alert("Success! Data saved to " + type);
+                closeModal();
+                loadItems(type);
+            } catch (e) {
+                alert("Firebase Error: " + e.message);
+                console.error(e);
+            }
+        }
+
+        async function loadItems(type) {
+            const snap = await db.collection(type).get();
+            const list = document.getElementById(type + '-list');
+            list.innerHTML = "";
+            snap.forEach(doc => {
+                const item = doc.data();
+                list.innerHTML += `
+                    <div class="bg-white p-4 rounded-xl shadow-sm border flex gap-4 items-center">
+                        <img src="${type === 'articles' ? item.image : item.thumbnail}" class="w-20 h-20 rounded-lg object-cover bg-gray-200">
+                        <div class="flex-1">
+                            <h4 class="font-bold text-gray-800">${item.title}</h4>
+                            <p class="text-xs text-gray-500">${item.coins} Coins | ${item.time}s | ${item.questions ? item.questions.length : 0} Questions</p>
+                            <button onclick="deleteItem('${type}', '${doc.id}')" class="mt-2 text-red-500 text-xs font-bold underline">Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        async function deleteItem(type, id) {
+            if(confirm('Delete kar du?')) {
+                await db.collection(type).doc(id).delete();
+                loadItems(type);
+            }
+        }
+
+        // Init
+        showSection('articles');
+    </script>
+</body>
+</html>
